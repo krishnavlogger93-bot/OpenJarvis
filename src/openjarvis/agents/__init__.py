@@ -91,6 +91,10 @@ try:
     import openjarvis.agents.hybrid  # noqa: F401
 except ImportError:
     pass
+try:
+    import openjarvis.agents.ultron  # noqa: F401
+except ImportError:
+    pass
 
 # Registry alias: "react" -> NativeReActAgent (for backward compat)
 try:
