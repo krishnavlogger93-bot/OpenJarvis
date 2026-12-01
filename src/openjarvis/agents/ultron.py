@@ -1,28 +1,24 @@
 
-"""ULTRON master controller for coordinating specialist agents."""
+"""ULTRON master controller for MAYA, MAYRA, and JARVIS."""
 
 from __future__ import annotations
 
 from typing import Dict
 
-from openjarvis.agents._stubs import (
-    AgentContext,
-    AgentResult,
-    BaseAgent,
-)
+from openjarvis.agents._stubs import AgentContext, AgentResult, BaseAgent
 from openjarvis.core.registry import AgentRegistry
-from openjarvis.engine._stubs import InferenceEngine
 
 
 @AgentRegistry.register("ultron")
 class UltronAgent(BaseAgent):
-    """Master controller for MAYA, MAYRA, and JARVIS."""
+    """Routes requests to specialist agents."""
 
     agent_id = "ultron"
+    accepts_tools = False
 
     def __init__(
         self,
-        engine: InferenceEngine,
+        engine,
         model: str,
         *,
         agents: Dict[str, BaseAgent],
@@ -31,22 +27,19 @@ class UltronAgent(BaseAgent):
         super().__init__(engine, model, **kwargs)
 
         self._agents = {
-            name.lower(): agent
-            for name, agent in agents.items()
+            name.lower(): agent for name, agent in agents.items()
         }
 
-        self._allowed_agents = {"maya", "mayra", "jarvis"}
+        self._order = ("maya", "mayra", "jarvis")
 
-        unknown = set(self._agents) - self._allowed_agents
+        unknown = set(self._agents) - set(self._order)
         if unknown:
-            raise ValueError(
-                f"Unknown ULTRON agents: {sorted(unknown)}"
-            )
+            raise ValueError(f"Unknown ULTRON agents: {sorted(unknown)}")
 
     def _select_agent(self, text: str) -> str:
         lower = text.lower()
 
-        for name in self._allowed_agents:
+        for name in self._order:
             if f"@{name}" in lower:
                 return name
 
@@ -80,8 +73,7 @@ class UltronAgent(BaseAgent):
         )
 
         selected = (
-            [name for name in ("maya", "mayra", "jarvis")
-             if name in self._agents]
+            [name for name in self._order if name in self._agents]
             if run_all
             else [self._select_agent(input)]
         )
@@ -103,10 +95,9 @@ class UltronAgent(BaseAgent):
                 errors.append(f"{name.upper()} failed: {exc}")
 
         if not results:
-            content = "No agent could complete the request.\n"
-            content += "\n".join(errors)
             final = AgentResult(
-                content=content,
+                content="No agent could complete the request.\n"
+                + "\n".join(errors),
                 metadata={"error": True, "agents": selected},
             )
         elif len(results) == 1:
@@ -126,8 +117,7 @@ class UltronAgent(BaseAgent):
                 f"--- {name.upper()} ---\n{result.content}"
                 for name, result in results
             ]
-            if errors:
-                sections.extend(errors)
+            sections.extend(errors)
 
             final = AgentResult(
                 content="\n\n".join(sections),
@@ -144,8 +134,5 @@ class UltronAgent(BaseAgent):
                 },
             )
 
-        self._emit_turn_end(
-            turns=final.turns,
-            agents=selected,
-        )
+        self._emit_turn_end(turns=final.turns, agents=selected)
         return final
