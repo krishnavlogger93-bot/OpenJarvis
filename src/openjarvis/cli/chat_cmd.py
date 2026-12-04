@@ -567,5 +567,40 @@ def chat(
         except Exception as exc:
             console.print(f"\n[red]Error: {exc}[/red]\n")
 
+class UltronMasterController:
+    """ULTRON — Master Controller for coordinating AI agents."""
+
+    def __init__(self, agents=None):
+        self.agents = agents or {}
+        self.history = []
+
+    def register_agent(self, name, agent):
+        self.agents[name.lower()] = agent
+
+    def list_agents(self):
+        return list(self.agents.keys())
+
+    def ask_agent(self, name, task):
+        agent = self.agents.get(name.lower())
+
+        if agent is None:
+            return f"Agent '{name}' not found."
+
+        try:
+            response = agent.run(task)
+            content = (
+                response.content
+                if hasattr(response, "content")
+                else str(response)
+            )
+            self.history.append({
+                "agent": name,
+                "task": task,
+                "response": content,
+            })
+            return content
+
+        except Exception as exc:
+            return f"Agent error ({name}): {exc}"
 
 __all__ = ["chat"]
